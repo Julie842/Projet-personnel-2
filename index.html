@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Marché de Noël traditionnel</title>
+  <style>
+    /* =====================================================================
+       PALETTE TRADITIONNELLE DE NOËL & VARIABLES
+       ===================================================================== */
+    :root {
+      --rouge: #8b1e24;
+      --rouge-vif: #c02832;
+      --vert: #1b4332;
+      --vert-sapin: #2d6a4f;
+      --dore: #e6b85c;
+      --dore-clair: #f7d58b;
+      --marron: #5c3a21;
+      --marron-fonce: #3e2716;
+      --blanc: #f8f9fa;
+      --argente: #cfd8dc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 680px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #1a0b0e 0%, #2b1318 52%, #152e23 100%);
+      color: var(--blanc);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* =====================================================================
+       CALQUE NEIGE SUR CANVAS
+       ===================================================================== */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* =====================================================================
+       EN-TÊTE ET BARRE D'OUTILS
+       ===================================================================== */
+    header {
+      position: relative;
+      z-index: 20;
+      text-align: center;
+      padding: 1.1rem 1rem 0.4rem;
+    }
+
+    h1 {
+      color: var(--dore);
+      font-size: clamp(1.45rem, 3vw, 2.1rem);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+      letter-spacing: 0.04em;
+    }
+
+    .subtitle {
+      color: var(--argente);
+      font-size: clamp(0.82rem, 1.5vw, 0.95rem);
+      margin-top: 0.25rem;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: center;
+      gap: 0.65rem;
+      margin-top: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: var(--rouge);
+      color: var(--blanc);
+      border: 2px solid var(--dore);
+      padding: 0.45rem 0.95rem;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    button:hover,
+    button:focus-visible {
+      background: var(--rouge-vif);
+      transform: translateY(-1px) scale(1.04);
+      box-shadow: 0 6px 16px rgba(230, 184, 92, 0.25);
+      outline: 2px solid var(--dore-clair);
+      outline-offset: 2px;
+    }
+
+    button.active-mode {
+      background: var(--vert-sapin);
+      border-color: var(--dore-clair);
+      box-shadow: 0 0 14px rgba(230, 184, 92, 0.45);
+    }
+
+    /* =====================================================================
+       GUIRLANDE LUMINEUSE TRADITIONNELLE
+       ===================================================================== */
+    .garland {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 0.55rem 2rem;
+      position: relative;
+      z-index: 15;
+    }
+
+    .bulb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      animation: blink 1.6s infinite alternate ease-in-out;
+    }
+
+    .bulb:nth-child(4n+1) {
+      background: var(--rouge-vif);
+      box-shadow: 0 0 12px var(--rouge-vif);
+    }
+
+    .bulb:nth-child(4n+2) {
+      background: var(--dore);
+      box-shadow: 0 0 12px var(--dore);
+      animation-delay: 0.35s;
+    }
+
+    .bulb:nth-child(4n+3) {
+      background: #40916c;
+      box-shadow: 0 0 12px #40916c;
+      animation-delay: 0.7s;
+    }
+
+    .bulb:nth-child(4n) {
+      background: var(--argente);
+      box-shadow: 0 0 12px var(--argente);
+      animation-delay: 1.05s;
+    }
+
+    @keyframes blink {
+      from {
+        opacity: 0.42;
+        transform: scale(0.88);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1.16);
+      }
+    }
+
+    /* =====================================================================
+       SCÈNE SVG PRINCIPALE & ANIMATIONS DU CARILLON
+       ===================================================================== */
+    .scene-wrapper {
+      max-width: 1180px;
+      min-height: 490px;
+      margin: 0 auto;
+      padding: 0 0.75rem 0.5rem;
+      position: relative;
+      z-index: 5;
+    }
+
+    svg#market-scene {
+      width: 100%;
+      min-height: 470px;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.55));
+    }
+
+    .interactive {
+      cursor: pointer;
+      transition: filter 0.25s ease;
+    }
+
+    .interactive:hover,
+    .interactive:focus-visible {
+      filter: brightness(1.16) drop-shadow(0 0 10px rgba(230, 184, 92, 0.75));
+      outline: none;
+    }
+
+    .interactive.collected {
+      filter: drop-shadow(0 0 6px rgba(247, 213, 139, 0.55));
+    }
+
+    /* Points d'ancrage d'oscillation des cloches du carillon */
+    .bell-pivot-left,
+    .bell-pivot-center,
+    .bell-pivot-right {
+      transform-box: fill-box;
+      transform-origin: 50% 8%;
+    }
+
+    .carillon-ringing .bell-pivot-left {
+      animation: swingBellLeft 0.85s ease-in-out infinite alternate;
+    }
+
+    .carillon-ringing .bell-pivot-center {
+      animation: swingBellCenter 0.75s ease-in-out infinite alternate;
+    }
+
+    .carillon-ringing .bell-pivot-right {
+      animation: swingBellRight 0.9s ease-in-out infinite alternate;
+    }
+
+    .carillon-pulse .carillon-halo {
+      animation: haloGlow 1s ease-out infinite alternate;
+    }
+
+    @keyframes swingBellLeft {
+      from { transform: rotate(-14deg); }
+      to { transform: rotate(14deg); }
+    }
+
+    @keyframes swingBellCenter {
+      from { transform: rotate(16deg); }
+      to { transform: rotate(-16deg); }
+    }
+
+    @keyframes swingBellRight {
+      from { transform: rotate(-13deg); }
+      to { transform: rotate(13deg); }
+    }
+
+    @keyframes haloGlow {
+      from { opacity: 0.15; }
+      to { opacity: 0.65; }
+    }
+
+    /* =====================================================================
+       LÉGENDE & FENÊTRE MODALE
+       ===================================================================== */
+    .legend {
+      text-align: center;
+      font-size: 0.83rem;
+      color: var(--argente);
+      padding: 0.35rem 1rem 1rem;
+      position: relative;
+      z-index: 15;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: linear-gradient(145deg, var(--vert), #10261c);
+      border: 3px solid var(--dore);
+      border-radius: 14px;
+      max-width: 480px;
+      width: 100%;
+      padding: 1.75rem;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.78);
+      text-align: center;
+    }
+
+    .modal h2 {
+      color: var(--dore);
+      margin-bottom: 0.75rem;
+      font-size: 1.32rem;
+    }
+
+    .modal p {
+      line-height: 1.55;
+      margin-bottom: 1.25rem;
+      color: var(--blanc);
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.7rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-green {
+      background: var(--vert-sapin);
+      border-color: var(--argente);
+    }
+
+    .btn-gold {
+      background: #7c5818;
+      border-color: var(--dore-clair);
+    }
+  </style>
+</head>
+<body>
+  <!-- Calque de neige dynamique -->
+  <canvas id="snow-canvas"></canvas>
+
+  <!-- En-tête & contrôles -->
+  <header>
+    <h1>Marché de Noël traditionnel</h1>
+    <p class="subtitle">4 chalets, le grand sapin, le carillon chantant, 5 secrets et votre besace</p>
+    <div class="toolbar">
+      <button id="btn-snow" type="button">Neige : Douce</button>
+      <button id="btn-carillon" type="button">Carillon : Off</button>
+      <button id="btn-bag" type="button">Besace (<span id="bag-count">0</span> / 11)</button>
+    </div>
+  </header>
+
+  <!-- Guirlande lumineuse -->
+  <div class="garland" aria-hidden="true">
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+  </div>
+
+  <!-- Scène principale illustrée en SVG -->
+  <main class="scene-wrapper">
+    <svg id="market-scene" viewBox="0 0 1040 560" width="1040" height="560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Scène interactive d'un marché de Noël nocturne avec 4 chalets, un grand sapin et un carillon">
+      <defs>
+        <radialGradient id="carillonGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#f7d58b" stop-opacity="0.55" />
+          <stop offset="60%" stop-color="#e6b85c" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#e6b85c" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <!-- Étoiles argentées et dorées -->
+      <g fill="#cfd8dc" opacity="0.82">
+        <circle cx="85" cy="52" r="2" />
+        <circle cx="205" cy="38" r="2.5" fill="#e6b85c" />
+        <circle cx="345" cy="64" r="1.8" />
+        <circle cx="670" cy="46" r="2.2" fill="#e6b85c" />
+        <circle cx="785" cy="66" r="2" />
+        <circle cx="145" cy="105" r="1.6" />
+        <circle cx="975" cy="128" r="2" />
+      </g>
+
+      <!-- Secret 1 : Lune argentée -->
+      <g class="interactive" data-id="lune" aria-label="Lune d'Hiver Argentée">
+        <circle cx="920" cy="72" r="38" fill="#cfd8dc" />
+        <circle cx="906" cy="63" r="32" fill="#210e12" />
+      </g>
+
+      <!-- Collines enneigées d'arrière-plan -->
+      <path d="M0 365 Q 260 320 520 360 T 1040 345 L 1040 560 L 0 560 Z" fill="#cfd8dc" opacity="0.32" />
+
+      <!-- Sapins de forêt d'arrière-plan -->
+      <g fill="#163024" opacity="0.9">
+        <polygon points="35,355 60,275 85,355" />
+        <polygon points="455,345 478,268 501,345" />
+        <polygon points="785,345 810,262 835,345" />
+        <polygon points="965,350 992,265 1019,350" />
+      </g>
+
+      <!-- ================================================================
+           SECOND PLAN : CHALET 3 (Gauche) & CHALET 4 (Droite)
+           ================================================================ -->
+
+      <!-- CHALET 3 : Chaudron & Boissons Chaudes -->
+      <g class="interactive" data-id="chalet3" aria-label="Chalet 3 : Le Chaudron Fumant">
+        <rect x="248" y="218" width="14" height="28" fill="#3e2716" />
+        <rect x="218" y="262" width="145" height="102" fill="#5c3a21" stroke="#3e2716" stroke-width="2.5" />
+        <polygon points="205,266 290,208 375,266" fill="#1b4332" />
+        <path d="M205 266 L290 208 L375 266" fill="none" stroke="#f8f9fa" stroke-width="8" stroke-linecap="round" />
+        <rect x="243" y="290" width="95" height="42" rx="3" fill="#e6b85c" />
+        <rect x="235" y="330" width="111" height="10" fill="#8b1e24" />
+        <circle cx="290" cy="242" r="9" fill="#e6b85c" />
+        <rect x="250" y="346" width="80" height="15" rx="3" fill="#8b1e24" stroke="#e6b85c" stroke-width="1" />
+        <text x="290" y="357" font-size="9" font-weight="bold" fill="#f8f9fa" text-anchor="middle">CHAUDRON</text>
+      </g>
+
+      <!-- CHALET 4 : Lainerie & Décorations Argentées -->
+      <g class="interactive" data-id="chalet4" aria-label="Chalet 4 : Laines d'Hiver et Bougies">
+        <rect x="755" y="218" width="14" height="28" fill="#3e2716" />
+        <rect x="655" y="262" width="145" height="102" fill="#5c3a21" stroke="#3e2716" stroke-width="2.5" />
+        <polygon points="642,266 727,208 812,266" fill="#8b1e24" />
+        <path d="M642 266 L727 208 L812 266" fill="none" stroke="#f8f9fa" stroke-width="8" stroke-linecap="round" />
+        <rect x="680" y="290" width="95" height="42" rx="3" fill="#e6b85c" />
+        <rect x="672" y="330" width="111" height="10" fill="#2d6a4f" />
+        <circle cx="727" cy="242" r="9" fill="#cfd8dc" />
+        <rect x="687" y="346" width="80" height="15" rx="3" fill="#1b4332" stroke="#e6b85c" stroke-width="1" />
+        <text x="727" y="357" font-size="9" font-weight="bold" fill="#f8f9fa" text-anchor="middle">LAINERIE</text>
+      </g>
+
+      <!-- Sol enneigé blanc & argenté -->
+      <path d="M0 375 Q 260 352 520 375 T 1040 368 L 1040 560 L 0 560 Z" fill="#f8f9fa" />
+      <path d="M0 420 Q 320 400 620 425 T 1040 412 L 1040 560 L 0 560 Z" fill="#cfd8dc" opacity="0.55" />
+
+      <!-- ================================================================
+           CARILLON DE NOËL ILLUSTRÉ EN SVG
+           ================================================================ -->
+      <g id="carillon-group" class="interactive" data-id="carillon" aria-label="Carillon de Noël">
+        <circle class="carillon-halo" cx="565" cy="185" r="78" fill="url(#carillonGlow)" opacity="0.2" />
+
+        <rect x="526" y="366" width="78" height="14" rx="3" fill="#3e2716" stroke="#e6b85c" stroke-width="1.5" />
+        <rect x="534" y="205" width="10" height="162" fill="#5c3a21" stroke="#3e2716" stroke-width="1.5" />
+        <rect x="586" y="205" width="10" height="162" fill="#5c3a21" stroke="#3e2716" stroke-width="1.5" />
+        <rect x="528" y="200" width="74" height="9" rx="2" fill="#5c3a21" stroke="#e6b85c" stroke-width="1.2" />
+        <rect x="534" y="278" width="62" height="7" rx="2" fill="#3e2716" />
+
+        <polygon points="518,202 565,138 612,202" fill="#1b4332" stroke="#8b1e24" stroke-width="2.5" />
+        <path d="M518 202 L565 138 L612 202" fill="none" stroke="#f8f9fa" stroke-width="6" stroke-linecap="round" />
+        <rect x="562" y="114" width="6" height="25" fill="#e6b85c" />
+        <polygon points="565,102 570,113 582,113 572,120 576,131 565,124 554,131 558,120 548,113 560,113" fill="#e6b85c" />
+
+        <g class="bell-pivot-left">
+          <line x1="548" y1="209" x2="548" y2="218" stroke="#e6b85c" stroke-width="2" />
+          <path d="M540 242 Q540 218 548 218 Q556 218 556 242 L559 247 L537 247 Z" fill="#e6b85c" stroke="#3e2716" stroke-width="1.3" />
+          <circle cx="548" cy="250" r="3" fill="#8b1e24" />
+        </g>
+
+        <g class="bell-pivot-center">
+          <line x1="565" y1="209" x2="565" y2="222" stroke="#e6b85c" stroke-width="2.2" />
+          <path d="M553 256 Q553 222 565 222 Q577 222 577 256 L581 262 L549 262 Z" fill="#e6b85c" stroke="#8b1e24" stroke-width="1.6" />
+          <circle cx="565" cy="266" r="3.8" fill="#c02832" />
+        </g>
+
+        <g class="bell-pivot-right">
+          <line x1="582" y1="209" x2="582" y2="218" stroke="#cfd8dc" stroke-width="2" />
+          <path d="M574 242 Q574 218 582 218 Q590 218 590 242 L593 247 L571 247 Z" fill="#cfd8dc" stroke="#3e2716" stroke-width="1.3" />
+          <circle cx="582" cy="250" r="3" fill="#2d6a4f" />
+        </g>
+
+        <g class="bell-pivot-center">
+          <line x1="565" y1="285" x2="565" y2="294" stroke="#e6b85c" stroke-width="2" />
+          <path d="M556 316 Q556 294 565 294 Q574 294 574 316 L577 321 L553 321 Z" fill="#c02832" stroke="#e6b85c" stroke-width="1.4" />
+          <circle cx="565" cy="324" r="3.2" fill="#e6b85c" />
+        </g>
+
+        <rect x="538" y="346" width="54" height="14" rx="3" fill="#8b1e24" stroke="#e6b85c" stroke-width="1.1" />
+        <text x="565" y="356" font-size="8.2" font-weight="bold" fill="#f8f9fa" text-anchor="middle">CARILLON</text>
+      </g>
+
+      <!-- ================================================================
+           GRAND SAPIN CENTRAL
+           ================================================================ -->
+      <g class="interactive" data-id="sapin" aria-label="Le Grand Sapin de la Place">
+        <rect x="442" y="395" width="34" height="58" fill="#5c3a21" />
+        <polygon points="459,125 375,245 543,245" fill="#1b4332" />
+        <polygon points="459,190 350,320 568,320" fill="#2d6a4f" />
+        <polygon points="459,260 325,400 593,400" fill="#1b4332" />
+        <polygon points="459,95 466,113 485,113 470,124 475,142 459,131 443,142 448,124 433,113 452,113" fill="#e6b85c" />
+        <circle cx="436" cy="218" r="7" fill="#c02832" />
+        <circle cx="484" cy="228" r="7" fill="#e6b85c" />
+        <circle cx="410" cy="288" r="8" fill="#f8f9fa" />
+        <circle cx="464" cy="278" r="8" fill="#c02832" />
+        <circle cx="510" cy="296" r="8" fill="#cfd8dc" />
+        <circle cx="385" cy="362" r="9" fill="#e6b85c" />
+        <circle cx="445" cy="352" r="9" fill="#c02832" />
+        <circle cx="500" cy="366" r="9" fill="#f8f9fa" />
+        <circle cx="545" cy="356" r="9" fill="#e6b85c" />
+      </g>
+
+      <!-- ================================================================
+           PREMIER PLAN : CHALET 1 (Gauche) & CHALET 2 (Droite)
+           ================================================================ -->
+
+      <!-- CHALET 1 : Gourmandises & Pain d'Épices -->
+      <g class="interactive" data-id="chalet1" aria-label="Chalet 1 : Gourmandises et Pain d'Épices">
+        <rect x="65" y="255" width="18" height="36" fill="#3e2716" />
+        <rect x="35" y="315" width="210" height="150" fill="#5c3a21" stroke="#3e2716" stroke-width="3" />
+        <polygon points="18,320 140,235 262,320" fill="#8b1e24" />
+        <path d="M18 320 L140 235 L262 320" fill="none" stroke="#f8f9fa" stroke-width="11" stroke-linecap="round" />
+        <rect x="68" y="355" width="144" height="62" rx="4" fill="#e6b85c" />
+        <rect x="58" y="415" width="164" height="13" fill="#2d6a4f" />
+        <circle cx="140" cy="285" r="14" fill="none" stroke="#2d6a4f" stroke-width="6" />
+        <circle cx="140" cy="298" r="4" fill="#c02832" />
+        <rect x="83" y="438" width="114" height="20" rx="4" fill="#8b1e24" stroke="#e6b85c" stroke-width="1.5" />
+        <text x="140" y="452" font-size="11" font-weight="bold" fill="#f8f9fa" text-anchor="middle">PAIN D'ÉPICES</text>
+      </g>
+
+      <!-- CHALET 2 : Atelier du Bois & Jouets -->
+      <g class="interactive" data-id="chalet2" aria-label="Chalet 2 : Atelier du Bois et Jouets">
+        <rect x="950" y="255" width="18" height="36" fill="#3e2716" />
+        <rect x="785" y="315" width="215" height="150" fill="#5c3a21" stroke="#3e2716" stroke-width="3" />
+        <polygon points="768,320 892,235 1016,320" fill="#1b4332" />
+        <path d="M768 320 L892 235 L1016 320" fill="none" stroke="#f8f9fa" stroke-width="11" stroke-linecap="round" />
+        <rect x="820" y="355" width="145" height="62" rx="4" fill="#e6b85c" />
+        <rect x="810" y="415" width="165" height="13" fill="#8b1e24" />
+        <circle cx="892" cy="285" r="14" fill="none" stroke="#c02832" stroke-width="6" />
+        <circle cx="892" cy="298" r="4" fill="#e6b85c" />
+        <rect x="835" y="438" width="115" height="20" rx="4" fill="#1b4332" stroke="#e6b85c" stroke-width="1.5" />
+        <text x="892" y="452" font-size="11" font-weight="bold" fill="#f8f9fa" text-anchor="middle">ATELIER BOIS</text>
+      </g>
+
+      <!-- ================================================================
+           ÉLÉMENTS SECRETS CLIQUABLES
+           ================================================================ -->
+
+      <!-- Secret 2 : Rouge-gorge -->
+      <g class="interactive" data-id="rougegorge" aria-label="Le Rouge-gorge du Toit">
+        <circle cx="220" cy="282" r="9" fill="#5c3a21" />
+        <circle cx="216" cy="283" r="6" fill="#c02832" />
+        <polygon points="210,280 204,282 210,284" fill="#e6b85c" />
+      </g>
+
+      <!-- Secret 3 : Bonhomme de neige -->
+      <g class="interactive" data-id="bonhomme" aria-label="Le Bonhomme de Neige">
+        <circle cx="295" cy="438" r="23" fill="#f8f9fa" stroke="#cfd8dc" stroke-width="2" />
+        <circle cx="295" cy="402" r="16" fill="#f8f9fa" stroke="#cfd8dc" stroke-width="2" />
+        <rect x="281" y="415" width="28" height="7" rx="3" fill="#c02832" />
+        <rect x="300" y="419" width="7" height="17" rx="2" fill="#c02832" />
+        <polygon points="295,402 311,405 295,408" fill="#e6b85c" />
+        <circle cx="290" cy="397" r="2" fill="#1a0b0e" />
+        <circle cx="300" cy="397" r="2" fill="#1a0b0e" />
+      </g>
+
+      <!-- Secret 4 : Cadeau au pied du sapin -->
+      <g class="interactive" data-id="cadeau" aria-label="Paquet Mystère">
+        <rect x="495" y="422" width="36" height="32" fill="#c02832" />
+        <rect x="510" y="422" width="6" height="32" fill="#e6b85c" />
+        <rect x="495" y="435" width="36" height="6" fill="#e6b85c" />
+      </g>
+
+      <!-- Secret 5 : Lanterne dorée -->
+      <g class="interactive" data-id="lanterne" aria-label="La Lanterne Dorée">
+        <rect x="712" y="408" width="6" height="64" fill="#3e2716" />
+        <rect x="703" y="386" width="24" height="24" rx="4" fill="#e6b85c" stroke="#3e2716" stroke-width="2.5" />
+        <polygon points="699,386 715,373 731,386" fill="#8b1e24" />
+      </g>
+    </svg>
+  </main>
+
+  <p class="legend">Cliquez (ou appuyez sur Entrée) sur le carillon pour faire tinter ses cloches, ou explorez les 4 chalets, le grand sapin et les 5 éléments secrets.</p>
+
+  <!-- Fenêtre modale -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <h2 id="modal-title">Titre</h2>
+      <p id="modal-text">Description</p>
+      <div class="modal-actions">
+        <button id="btn-ring-once" class="btn-gold" type="button" style="display: none;">Faire tinter une volée</button>
+        <button id="btn-collect" type="button">Ajouter à ma besace</button>
+        <button id="btn-reset-bag" class="btn-gold" type="button" style="display: none;">Vider la besace</button>
+        <button class="btn-green" id="btn-close" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       DONNÉES DES LIEUX, DU CARILLON ET DES SOUVENIRS
+       ===================================================================== */
+    const elementsData = {
+      carillon: {
+        title: "Le Carillon de Noël",
+        text: "Ses cloches dorées, argentées et carmin oscillent doucement et diffusent une mélodie cristalline sur toute la place enneigée.",
+        item: "Clochette dorée du carillon"
+      },
+      chalet1: {
+        title: "Chalet 1 : Gourmandises & Pain d'Épices",
+        text: "Le parfum de la cannelle, du miel de forêt et des biscuits sablés embaume l'allée gauche du marché.",
+        item: "Sablés dorés à la cannelle"
+      },
+      chalet2: {
+        title: "Chalet 2 : Atelier du Bois & Jouets",
+        text: "Des casse-noisettes, automates et décorations sculptées dans le bois de montagne et peints à la main.",
+        item: "Casse-noisette miniature"
+      },
+      chalet3: {
+        title: "Chalet 3 : Le Chaudron Fumant",
+        text: "Installé en retrait près des sapins, ce chalet sert un chocolat chaud épais à l'ancienne et du jus de pomme épicé.",
+        item: "Tasse de chocolat chaud épicé"
+      },
+      chalet4: {
+        title: "Chalet 4 : Laines d'Hiver & Bougies",
+        text: "Mouffles tricotées aux motifs traditionnels rouges et blancs, bougies en cire d'abeille et flocons argentés.",
+        item: "Bougie parfumée au miel"
+      },
+      sapin: {
+        title: "Le Grand Sapin de la Place",
+        text: "Ses branches vert profond scintillent sous les boules rouges, dorées, blanches et argentées.",
+        item: "Étoile miniature dorée"
+      },
+      lune: {
+        title: "Secret 1 : Lune d'Hiver Argentée",
+        text: "Un croissant de lune argenté veille silencieusement au-dessus des toits enneigés.",
+        item: "Éclat de lune argenté"
+      },
+      rougegorge: {
+        title: "Secret 2 : Le Rouge-gorge du Toit",
+        text: "Un petit rouge-gorge au plumage carmin s'est posé sur le toit enneigé pour écouter le carillon.",
+        item: "Plume porte-bonheur"
+      },
+      bonhomme: {
+        title: "Secret 3 : Le Bonhomme de Neige",
+        text: "Emmitouflé dans son écharpe rouge carmin, il veille sur les promeneurs du marché nocturne.",
+        item: "Flocon argenté givré"
+      },
+      cadeau: {
+        title: "Secret 4 : Paquet Mystère",
+        text: "Un paquet rouge noué d'un ruban doré patiente au pied du grand sapin.",
+        item: "Sucre d'orge rouge et blanc"
+      },
+      lanterne: {
+        title: "Secret 5 : La Lanterne Dorée",
+        text: "Sa flamme chaleureuse éclaire le sentier enneigé entre les chalets de premier et second plan.",
+        item: "Lueur d'hiver dorée"
+      }
+    };
+
+    /* =====================================================================
+       SYNTHÈSE SONORE CRISTALLINE DE CARILLON (WEB AUDIO API)
+       ===================================================================== */
+    let audioCtx = null;
+    let carillonLoopId = null;
+    let carillonActive = false;
+    let ringTimeoutId = null;
+
+    const carillonGroup = document.getElementById("carillon-group");
+    const btnCarillon = document.getElementById("btn-carillon");
+
+    const bellNotes = [
+      { freq: 392.00, accent: 1.0 },
+      { freq: 440.00, accent: 0.9 },
+      { freq: 493.88, accent: 0.95 },
+      { freq: 523.25, accent: 1.1 },
+      { freq: 587.33, accent: 0.9 },
+      { freq: 659.25, accent: 1.05 },
+      { freq: 523.25, accent: 1.0 },
+      { freq: 392.00, accent: 1.1 }
+    ];
+    let stepIndex = 0;
+
+    function ensureAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (err) {
+        // Environnement sans support audio : ignorer proprement
+      }
+    }
+
+    function playChimeBell(baseFreq, accent = 1) {
+      ensureAudioContext();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const harmonics = [
+        { ratio: 1.0, gainPeak: 0.075 * accent, decay: 1.65, type: "sine" },
+        { ratio: 2.0, gainPeak: 0.032 * accent, decay: 1.15, type: "sine" },
+        { ratio: 2.756, gainPeak: 0.016 * accent, decay: 0.75, type: "triangle" }
+      ];
+
+      harmonics.forEach(h => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = h.type;
+        osc.frequency.setValueAtTime(baseFreq * h.ratio, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(h.gainPeak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.00008, now + h.decay);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + h.decay + 0.05);
+      });
+    }
+
+    function triggerSwingVisual(durationMs = 1800) {
+      carillonGroup.classList.add("carillon-ringing", "carillon-pulse");
+      if (ringTimeoutId) clearTimeout(ringTimeoutId);
+      if (!carillonActive) {
+        ringTimeoutId = setTimeout(() => {
+          carillonGroup.classList.remove("carillon-ringing", "carillon-pulse");
+        }, durationMs);
+      }
+    }
+
+    function playSingleVolley() {
+      triggerSwingVisual(2100);
+      const sequence = [0, 2, 3, 5, 3];
+      sequence.forEach((idx, i) => {
+        setTimeout(() => {
+          const n = bellNotes[idx % bellNotes.length];
+          playChimeBell(n.freq, n.accent);
+        }, i * 260);
+      });
+    }
+
+    function toggleCarillonLoop() {
+      carillonActive = !carillonActive;
+      if (carillonActive) {
+        btnCarillon.textContent = "Carillon : On";
+        btnCarillon.classList.add("active-mode");
+        carillonGroup.classList.add("carillon-ringing", "carillon-pulse");
+
+        const step = () => {
+          const n = bellNotes[stepIndex % bellNotes.length];
+          playChimeBell(n.freq, n.accent);
+          stepIndex++;
+        };
+        step();
+        carillonLoopId = setInterval(step, 540);
+      } else {
+        btnCarillon.textContent = "Carillon : Off";
+        btnCarillon.classList.remove("active-mode");
+        if (carillonLoopId) {
+          clearInterval(carillonLoopId);
+          carillonLoopId = null;
+        }
+        carillonGroup.classList.remove("carillon-ringing", "carillon-pulse");
+      }
+    }
+
+    btnCarillon.addEventListener("click", toggleCarillonLoop);
+
+    /* =====================================================================
+       MODALE D'INTERACTION, BESACE PERSISTANTE & ACCESSIBILITÉ CLAVIER
+       ===================================================================== */
+    const STORAGE_KEY = "marche_noel_besace";
+    let besace = [];
+    try {
+      besace = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (!Array.isArray(besace)) besace = [];
+    } catch (err) {
+      besace = [];
+    }
+
+    let currentItem = null;
+    let currentElement = null;
+
+    const backdrop = document.getElementById("modal-backdrop");
+    const modalTitle = document.getElementById("modal-title");
+    const modalText = document.getElementById("modal-text");
+    const btnCollect = document.getElementById("btn-collect");
+    const btnRingOnce = document.getElementById("btn-ring-once");
+    const btnResetBag = document.getElementById("btn-reset-bag");
+    const btnClose = document.getElementById("btn-close");
+    const bagCount = document.getElementById("bag-count");
+
+    function syncCollectedMarkers() {
+      bagCount.textContent = besace.length;
+      document.querySelectorAll(".interactive").forEach(el => {
+        const data = elementsData[el.dataset.id];
+        if (data && besace.includes(data.item)) {
+          el.classList.add("collected");
+        } else {
+          el.classList.remove("collected");
+        }
+      });
+    }
+
+    function saveBag() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(besace));
+      } catch (err) {
+        // Ignorer si le stockage est indisponible
+      }
+      syncCollectedMarkers();
+    }
+
+    function closeModal() {
+      backdrop.classList.remove("open");
+    }
+
+    syncCollectedMarkers();
+
+    document.querySelectorAll(".interactive").forEach(el => {
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+
+      const openElement = () => {
+        const id = el.dataset.id;
+        const data = elementsData[id];
+        if (!data) return;
+
+        currentElement = el;
+        currentItem = data.item;
+
+        if (id === "carillon") {
+          playSingleVolley();
+          btnRingOnce.style.display = "inline-block";
+        } else {
+          btnRingOnce.style.display = "none";
+        }
+
+        btnResetBag.style.display = "none";
+        modalTitle.textContent = data.title;
+        modalText.textContent = data.text;
+
+        btnCollect.style.display = "inline-block";
+        btnCollect.textContent = besace.includes(currentItem)
+          ? "Déjà dans la besace"
+          : "Ajouter à ma besace";
+
+        backdrop.classList.add("open");
+      };
+
+      el.addEventListener("click", openElement);
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openElement();
+        }
+      });
+    });
+
+    btnRingOnce.addEventListener("click", playSingleVolley);
+
+    btnCollect.addEventListener("click", () => {
+      if (currentItem && !besace.includes(currentItem)) {
+        besace.push(currentItem);
+        saveBag();
+        if (currentElement) currentElement.classList.add("collected");
+        btnCollect.textContent = "Ajouté !";
+      }
+    });
+
+    document.getElementById("btn-bag").addEventListener("click", () => {
+      btnRingOnce.style.display = "none";
+      btnCollect.style.display = "none";
+      btnResetBag.style.display = besace.length ? "inline-block" : "none";
+
+      modalTitle.textContent = "Votre Besace du Marché (" + besace.length + "/11)";
+      modalText.textContent = besace.length
+        ? "Souvenirs récoltés : " + besace.join(" • ")
+        : "Votre besace est vide. Cliquez sur le carillon, les 4 chalets, le sapin ou les 5 secrets pour récolter des souvenirs !";
+      backdrop.classList.add("open");
+    });
+
+    btnResetBag.addEventListener("click", () => {
+      besace = [];
+      saveBag();
+      btnResetBag.style.display = "none";
+      modalTitle.textContent = "Votre Besace du Marché (0/11)";
+      modalText.textContent = "Votre besace a été vidée.";
+    });
+
+    btnClose.addEventListener("click", closeModal);
+
+    backdrop.addEventListener("click", e => {
+      if (e.target === backdrop) {
+        closeModal();
+      }
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && backdrop.classList.contains("open")) {
+        closeModal();
+      }
+    });
+
+    /* =====================================================================
+       NEIGE RÉGLABLE SUR CANVAS
+       ===================================================================== */
+    const canvas = document.getElementById("snow-canvas");
+    const ctx = canvas.getContext("2d");
+    let snowMode = 1; // 0 = Off, 1 = Douce, 2 = Tempête
+    let flakes = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = Math.max(window.innerHeight, 680);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function initFlakes(count) {
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.8 + 1.2,
+        speed: Math.random() * 1.4 + 0.65,
+        drift: Math.random() * 1.4 + 0.3
+      }));
+    }
+
+    initFlakes(75);
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (snowMode > 0) {
+        ctx.fillStyle = "rgba(248, 249, 250, 0.85)";
+        ctx.beginPath();
+        flakes.forEach(f => {
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          f.y += f.speed * (snowMode === 2 ? 2.3 : 1);
+          f.x += Math.sin(f.y * 0.018) * f.drift;
+          if (f.y > canvas.height) {
+            f.y = -6;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x > canvas.width + 10) f.x = -10;
+          if (f.x < -10) f.x = canvas.width + 10;
+        });
+        ctx.fill();
+      }
+      requestAnimationFrame(drawSnow);
+    }
+
+    drawSnow();
+
+    document.getElementById("btn-snow").addEventListener("click", e => {
+      snowMode = (snowMode + 1) % 3;
+      const labels = ["Neige : Off", "Neige : Douce", "Neige : Tempête"];
+      e.target.textContent = labels[snowMode];
+      initFlakes(snowMode === 2 ? 185 : 75);
+    });
+  </script>
+</body>
+</html>
